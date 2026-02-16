@@ -1,7 +1,7 @@
 (ns shmetropolis.gui
   (:require [seesaw.core :as s]
             [seesaw.color :as sc]
-            [seesaw.invoke :as si]
+            [seesaw.timer :as st]
             [shmetropolis.sequencer :as seq]
             [shmetropolis.midi :as midi]
             [clojure.string :as str]))
@@ -9,6 +9,7 @@
 (s/native!)
 
 (defonce stage-panels (atom []))
+(defonce active-stage-timer (atom nil))
 
 (defn- stage-panel [idx]
   (let [title (s/label :text (str "S" (inc idx)) :font {:size 10})
@@ -73,7 +74,7 @@
 
     (s/listen sound-chk :action (fn [_] (midi/set-internal-sound! (boolean (s/selection sound-chk)))))
 
-    (s/config! octave-combo :selection 3)
+    (s/selection! octave-combo 3)
     (s/config! bpm-spinner :font {:size 10})
 
     (s/config! f :content
@@ -82,8 +83,12 @@
         :center stages-panel
         :border 5))
 
-    ;; Start UI update timer
-    (si/every 50 update-active-stage!)
+    ;; Start (or replace) UI update timer.
+    (when-let [timer @active-stage-timer]
+      (.stop ^javax.swing.Timer timer))
+    (reset! active-stage-timer
+      (st/timer (fn [_] (update-active-stage!))
+                :delay 50))
     
     f))
 
